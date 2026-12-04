@@ -1,0 +1,3 @@
+{
+  "_comment": "Optional per-photo crop overrides: \"filename.jpg\": \"top\" | \"center\" | \"bottom\" | \"attention\" | \"entropy\". Unlisted photos use \"attention\"."
+}
