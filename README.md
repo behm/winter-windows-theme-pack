@@ -10,7 +10,17 @@ npm install        # first time only
 npm run build
 ```
 
-Output: `dist/WinterCalm.deskthemepack`. Double-click it to install and apply.
+Output: `dist/WinterCalm-v<version>.deskthemepack`, where `<version>` comes from `package.json`. Double-click it to install and apply.
+
+## Upgrading an installed copy
+
+Windows installs a theme into a folder named after the `.theme` file inside the pack (`%LOCALAPPDATA%MicrosoftWindowsThemesWinter Calm`), not after the pack's filename. Installing a newer version usually adds a second "Winter Calm" (`Winter Calm (2)`, …). When Windows does overwrite the old copy, wallpapers removed in the new version stay behind and keep appearing in the slideshow. For a clean upgrade:
+
+1. In **Settings › Personalization › Themes**, switch to any other theme. Windows won't delete the theme that's in use.
+2. Right-click the old **Winter Calm** (and any duplicates) and choose **Delete**.
+3. Double-click the new `.deskthemepack`.
+
+For this reason the version goes only in the download's filename. The theme name stays "Winter Calm", because changing it would guarantee a duplicate entry with every release.
 
 ## Cropping
 
@@ -32,11 +42,11 @@ Edit the constants at the top of `scripts/build.mjs` to change the theme name, s
 
 GitHub Actions (`.github/workflows/build.yml`) builds the pack on Windows for every pull request and every push to `master`. It also runs `npm audit` and checks the pack's contents. The finished pack can be downloaded from the run's **Artifacts**.
 
-To publish a release, push a version tag:
+To publish a release, bump `version` in `package.json` (to keep local builds in step), merge, then push a matching tag:
 
 ```
-git tag v1.0.0
-git push origin v1.0.0
+git tag v1.1.0
+git push origin v1.1.0
 ```
 
-The workflow then attaches `WinterCalm.deskthemepack` to a GitHub Release for that tag.
+The workflow names the pack after the tag (`WinterCalm-v1.1.0.deskthemepack`) and attaches it to a GitHub Release. The release notes begin with the install and upgrade steps from `.github/release-notes.md`, followed by the automatically generated list of changes.

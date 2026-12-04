@@ -27,24 +27,32 @@ jobs:
       - run: npm audit --omit=dev --audit-level=high
 
       - run: npm run build
+        env:
+          # On a release tag (v1.2.0) the pack is named after the tag; otherwise package.json's version is used.
+          PACK_VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
 
       - name: Verify pack contents
         shell: pwsh
         run: |
+          $pack = @(Get-ChildItem dist -Filter *.deskthemepack -File)
+          if ($pack.Count -ne 1) { throw "Expected one .deskthemepack in dist, found $($pack.Count)" }
+          if ($env:GITHUB_REF -like 'refs/tags/v*' -and $pack[0].Name -ne "WinterCalm-$($env:GITHUB_REF_NAME).deskthemepack") {
+            throw "Pack name $($pack[0].Name) doesn't match tag $($env:GITHUB_REF_NAME)"
+          }
           $out = Join-Path $env:RUNNER_TEMP 'pack'
           New-Item -ItemType Directory $out | Out-Null
-          expand.exe -F:* dist\WinterCalm.deskthemepack $out | Out-Null
+          expand.exe -F:* $pack[0].FullName $out | Out-Null
           $theme = Get-ChildItem $out -Filter *.theme -File
           $images = Get-ChildItem (Join-Path $out 'DesktopBackground') -Filter *.jpg -File
           $photos = Get-ChildItem photos -File | Where-Object Extension -in '.jpg','.jpeg','.png','.webp','.tif','.tiff','.avif'
           if ($theme.Count -ne 1) { throw "Expected one .theme at the pack root, found $($theme.Count)" }
           if ($images.Count -ne $photos.Count) { throw "Expected $($photos.Count) wallpapers, found $($images.Count)" }
-          Write-Host "OK: $($theme.Name) + $($images.Count) wallpapers"
+          Write-Host "OK: $($pack[0].Name) -> $($theme.Name) + $($images.Count) wallpapers"
 
       - uses: actions/upload-artifact@v4
         with:
           name: WinterCalm-deskthemepack
-          path: dist/WinterCalm.deskthemepack
+          path: dist/*.deskthemepack
           if-no-files-found: error
 
   release:
@@ -54,13 +62,20 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/release-notes.md
+          sparse-checkout-cone-mode: false
+
       - uses: actions/download-artifact@v4
         with:
           name: WinterCalm-deskthemepack
+          path: pack
 
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: >
-          gh release create "$GITHUB_REF_NAME" WinterCalm.deskthemepack
-          --repo "$GITHUB_REPOSITORY" --title "Winter Calm $GITHUB_REF_NAME" --generate-notes
+          gh release create "$GITHUB_REF_NAME" pack/*.deskthemepack
+          --repo "$GITHUB_REPOSITORY" --title "Winter Calm $GITHUB_REF_NAME"
+          --notes-file .github/release-notes.md --generate-notes
