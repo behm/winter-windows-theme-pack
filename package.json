@@ -1,6 +1,6 @@
 {
   "name": "winter-windows-theme-pack",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Builds a Windows .deskthemepack of winter wallpapers at 3840x1600.",
   "type": "module",
