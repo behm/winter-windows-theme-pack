@@ -14,7 +14,7 @@ Output: `dist/WinterCalm-v<version>.deskthemepack`, where `<version>` comes from
 
 ## Upgrading an installed copy
 
-Windows installs a theme into a folder named after the `.theme` file inside the pack (`%LOCALAPPDATA%MicrosoftWindowsThemesWinter Calm`), not after the pack's filename. Installing a newer version usually adds a second "Winter Calm" (`Winter Calm (2)`, …). When Windows does overwrite the old copy, wallpapers removed in the new version stay behind and keep appearing in the slideshow. For a clean upgrade:
+Windows installs a theme into a folder named after the `.theme` file inside the pack (`%LOCALAPPDATA%\Microsoft\Windows\Themes\Winter Calm`), not after the pack's filename. Installing a newer version usually adds a second "Winter Calm" (`Winter Calm (2)`, …). When Windows does overwrite the old copy, wallpapers removed in the new version stay behind and keep appearing in the slideshow. For a clean upgrade:
 
 1. In **Settings › Personalization › Themes**, switch to any other theme. Windows won't delete the theme that's in use.
 2. Right-click the old **Winter Calm** (and any duplicates) and choose **Delete**.
@@ -36,7 +36,40 @@ Photos are processed in filename order, so a `01-`, `02-` prefix controls which 
 
 ## Settings
 
-Edit the constants at the top of `scripts/build.mjs` to change the theme name, slideshow interval, shuffle, JPEG quality and accent color.
+The build reads `theme.config.json`:
+
+```json
+{
+  "name": "Winter Calm",
+  "size": "3840x1600",
+  "jpegQuality": 92,
+  "slideshow": { "intervalMinutes": 30, "shuffle": true },
+  "accentColor": "#5C7A94",
+  "colorMode": "dark"
+}
+```
+
+| Setting | Meaning | Default if left out |
+|---|---|---|
+| `name` | Theme name in Settings. It also names the `.theme` file and the install folder, and (without spaces) the pack file. Changing it means an installed copy won't be upgraded in place; see above. | `Winter Calm` |
+| `size` | Wallpaper size in pixels, `WIDTHxHEIGHT`. | `3840x1600` |
+| `jpegQuality` | JPEG quality, 1–100. | `92` |
+| `slideshow.intervalMinutes` | Minutes between wallpaper changes, 1–1440. | `30` |
+| `slideshow.shuffle` | Random order (`true`) or filename order (`false`). | `true` |
+| `accentColor` | Windows accent color, `#RRGGBB`. | `#5C7A94` |
+| `colorMode` | `dark` or `light` switches Windows to that mode when the theme is applied. `keep` leaves the user's setting alone. | `keep` |
+
+The build stops with a list of every problem if a setting is misspelled or out of range.
+
+### One-off overrides
+
+Command-line options override the config for a single build. For example, to build for a 3440×1440 monitor without changing dark/light mode:
+
+```
+npm run build -- --size 3440x1440 --mode keep
+```
+
+When `--size` differs from the config, the size is added to the pack's filename (`WinterCalm-v1.1.0-3440x1440.deskthemepack`). Run `npm run build -- --help` for all options (`--config`, `--name`, `--size`, `--quality`, `--interval`, `--shuffle`/`--no-shuffle`, `--accent`, `--mode`).
 
 ## CI and releases
 
