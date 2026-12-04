@@ -1,5 +1,6 @@
-// Builds dist/WinterCalm.deskthemepack from the photos in ./photos.
-import { readdir, readFile, writeFile, mkdir, rm } from 'node:fs/promises';
+// Builds dist/WinterCalm-v<version>.deskthemepack from the photos in ./photos.
+// The version comes from PACK_VERSION (CI sets it from the release tag) or package.json.
+import { readdir, readFile, writeFile, mkdir, rm, unlink } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
@@ -8,7 +9,6 @@ import sharp from 'sharp';
 
 // ---- Settings ---------------------------------------------------------------
 const THEME_NAME = 'Winter Calm';
-const PACK_NAME = 'WinterCalm.deskthemepack';
 const WIDTH = 3840;
 const HEIGHT = 1600;
 const JPEG_QUALITY = 92;
@@ -23,6 +23,15 @@ const buildDir = path.join(root, 'build');
 const themeDir = path.join(buildDir, THEME_NAME);
 const bgDir = path.join(themeDir, 'DesktopBackground');
 const distDir = path.join(root, 'dist');
+
+const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
+const VERSION = (process.env.PACK_VERSION || pkg.version).replace(/^v/, '');
+if (!/^\d+\.\d+\.\d+([-+][0-9A-Za-z.-]+)?$/.test(VERSION)) {
+  throw new Error(`Invalid version "${VERSION}" (expected e.g. 1.2.0)`);
+}
+// The file name doesn't affect how Windows installs the theme (that is keyed off the
+// .theme file inside the pack), so the version can safely go here.
+const PACK_NAME = `WinterCalm-v${VERSION}.deskthemepack`;
 
 const SUPPORTED = new Set(['.jpg', '.jpeg', '.png', '.webp', '.tif', '.tiff', '.avif']);
 const POSITIONS = {
@@ -154,7 +163,10 @@ async function main() {
   ].join('\r\n');
   const ddfFile = path.join(buildDir, 'pack.ddf');
   await writeFile(ddfFile, ddf, 'utf8');
-  await rm(path.join(distDir, PACK_NAME), { force: true });
+  // Remove packs from earlier builds so dist/ only ever holds the one just built.
+  for (const f of await readdir(distDir)) {
+    if (f.endsWith('.deskthemepack')) await unlink(path.join(distDir, f));
+  }
   execFileSync('makecab.exe', ['/F', ddfFile], { cwd: buildDir, stdio: ['ignore', 'ignore', 'inherit'] });
 
   console.log(`\nBuilt ${path.join(distDir, PACK_NAME)} with ${outputs.length} wallpaper(s) at ${WIDTH}x${HEIGHT}.`);
