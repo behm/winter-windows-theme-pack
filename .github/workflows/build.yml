@@ -36,7 +36,7 @@ jobs:
         run: |
           $pack = @(Get-ChildItem dist -Filter *.deskthemepack -File)
           if ($pack.Count -ne 1) { throw "Expected one .deskthemepack in dist, found $($pack.Count)" }
-          if ($env:GITHUB_REF -like 'refs/tags/v*' -and $pack[0].Name -ne "WinterCalm-$($env:GITHUB_REF_NAME).deskthemepack") {
+          if ($env:GITHUB_REF -like 'refs/tags/v*' -and -not $pack[0].Name.EndsWith("-$($env:GITHUB_REF_NAME).deskthemepack")) {
             throw "Pack name $($pack[0].Name) doesn't match tag $($env:GITHUB_REF_NAME)"
           }
           $out = Join-Path $env:RUNNER_TEMP 'pack'

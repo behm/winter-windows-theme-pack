@@ -1,4 +1,5 @@
-// Builds dist/WinterCalm-v<version>.deskthemepack from the photos in ./photos.
+// Builds dist/<ThemeName>-v<version>.deskthemepack from the photos in ./photos.
+// Settings come from theme.config.json, with command-line overrides (npm run build -- --help).
 // The version comes from PACK_VERSION (CI sets it from the release tag) or package.json.
 import { readdir, readFile, writeFile, mkdir, rm, unlink } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -6,22 +7,11 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
-
-// ---- Settings ---------------------------------------------------------------
-const THEME_NAME = 'Winter Calm';
-const WIDTH = 3840;
-const HEIGHT = 1600;
-const JPEG_QUALITY = 92;
-const SLIDESHOW_INTERVAL_MS = 30 * 60 * 1000; // 30 minutes
-const SHUFFLE = true;
-const ACCENT_COLOR = '0XC45C7A94'; // ARGB: cool blue-gray
-// -----------------------------------------------------------------------------
+import { loadConfig, USAGE } from './config.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const photosDir = path.join(root, 'photos');
 const buildDir = path.join(root, 'build');
-const themeDir = path.join(buildDir, THEME_NAME);
-const bgDir = path.join(themeDir, 'DesktopBackground');
 const distDir = path.join(root, 'dist');
 
 const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
@@ -29,9 +19,6 @@ const VERSION = (process.env.PACK_VERSION || pkg.version).replace(/^v/, '');
 if (!/^\d+\.\d+\.\d+([-+][0-9A-Za-z.-]+)?$/.test(VERSION)) {
   throw new Error(`Invalid version "${VERSION}" (expected e.g. 1.2.0)`);
 }
-// The file name doesn't affect how Windows installs the theme (that is keyed off the
-// .theme file inside the pack), so the version can safely go here.
-const PACK_NAME = `WinterCalm-v${VERSION}.deskthemepack`;
 
 const SUPPORTED = new Set(['.jpg', '.jpeg', '.png', '.webp', '.tif', '.tiff', '.avif']);
 const POSITIONS = {
@@ -55,6 +42,22 @@ async function loadCrops() {
 }
 
 async function main() {
+  const config = await loadConfig(root);
+  if (config.help) {
+    console.log(USAGE);
+    return;
+  }
+  const { name: THEME_NAME, width: WIDTH, height: HEIGHT, jpegQuality: JPEG_QUALITY } = config;
+  const themeDir = path.join(buildDir, THEME_NAME);
+  const bgDir = path.join(themeDir, 'DesktopBackground');
+
+  // The file name doesn't affect how Windows installs the theme (that is keyed off the
+  // .theme file inside the pack), so the version can safely go here. A --size override
+  // is added too, so packs for different monitors don't look alike.
+  const baseName = THEME_NAME.replace(/[^0-9A-Za-z]+/g, '') || 'Theme';
+  const PACK_NAME = `${baseName}-v${VERSION}${config.sizeOverridden ? `-${WIDTH}x${HEIGHT}` : ''}.deskthemepack`;
+
+  console.log(`Building "${THEME_NAME}" at ${WIDTH}x${HEIGHT}, quality ${JPEG_QUALITY}, slideshow every ${config.slideshow.intervalMinutes} min${config.slideshow.shuffle ? ' (shuffled)' : ''}, color mode: ${config.colorMode}\n`);
   const crops = await loadCrops();
   const entries = (await readdir(photosDir)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   const photos = [];
@@ -113,8 +116,8 @@ async function main() {
     'Pattern=',
     '',
     '[Slideshow]',
-    `Interval=${SLIDESHOW_INTERVAL_MS}`,
-    `Shuffle=${SHUFFLE ? 1 : 0}`,
+    `Interval=${Math.round(config.slideshow.intervalMinutes * 60 * 1000)}`,
+    `Shuffle=${config.slideshow.shuffle ? 1 : 0}`,
     'ImagesRootPath=%ThemeDir%DesktopBackground',
     ...outputs.map((f, i) => `Item${i}Path=%ThemeDir%DesktopBackground\\${f}`),
     '',
@@ -123,9 +126,12 @@ async function main() {
     'ColorStyle=NormalColor',
     'Size=NormalSize',
     'AutoColorization=0',
-    `ColorizationColor=${ACCENT_COLOR}`,
-    'SystemMode=Dark',
-    'AppMode=Dark',
+    // ARGB; the C4 alpha matches what Windows writes for its own accent colors.
+    `ColorizationColor=0XC4${config.accentColor.slice(1)}`,
+    // "keep" leaves out these lines, so applying the theme doesn't change the user's light/dark setting.
+    ...(config.colorMode === 'keep'
+      ? []
+      : [`SystemMode=${config.colorMode === 'dark' ? 'Dark' : 'Light'}`, `AppMode=${config.colorMode === 'dark' ? 'Dark' : 'Light'}`]),
     '',
     '[boot]',
     'SCRNSAVE.EXE=',
@@ -177,6 +183,7 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error(err);
+  // Settings problems get a clean message; anything else keeps its stack trace.
+  console.error(err.name === 'ConfigError' ? err.message : err);
   process.exit(1);
 });

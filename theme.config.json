@@ -1,0 +1,11 @@
+{
+  "name": "Winter Calm",
+  "size": "3840x1600",
+  "jpegQuality": 92,
+  "slideshow": {
+    "intervalMinutes": 30,
+    "shuffle": true
+  },
+  "accentColor": "#5C7A94",
+  "colorMode": "dark"
+}
