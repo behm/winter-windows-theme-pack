@@ -1,0 +1,66 @@
+name: Build theme pack
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # windows-latest ships makecab.exe and expand.exe, which the build needs.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm audit --omit=dev --audit-level=high
+
+      - run: npm run build
+
+      - name: Verify pack contents
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'pack'
+          New-Item -ItemType Directory $out | Out-Null
+          expand.exe -F:* dist\WinterCalm.deskthemepack $out | Out-Null
+          $theme = Get-ChildItem $out -Filter *.theme -File
+          $images = Get-ChildItem (Join-Path $out 'DesktopBackground') -Filter *.jpg -File
+          $photos = Get-ChildItem photos -File | Where-Object Extension -in '.jpg','.jpeg','.png','.webp','.tif','.tiff','.avif'
+          if ($theme.Count -ne 1) { throw "Expected one .theme at the pack root, found $($theme.Count)" }
+          if ($images.Count -ne $photos.Count) { throw "Expected $($photos.Count) wallpapers, found $($images.Count)" }
+          Write-Host "OK: $($theme.Name) + $($images.Count) wallpapers"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WinterCalm-deskthemepack
+          path: dist/WinterCalm.deskthemepack
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: WinterCalm-deskthemepack
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" WinterCalm.deskthemepack
+          --repo "$GITHUB_REPOSITORY" --title "Winter Calm $GITHUB_REF_NAME" --generate-notes

@@ -27,3 +27,16 @@ Photos are processed in filename order, so a `01-`, `02-` prefix controls which 
 ## Settings
 
 Edit the constants at the top of `scripts/build.mjs` to change the theme name, slideshow interval, shuffle, JPEG quality and accent color.
+
+## CI and releases
+
+GitHub Actions (`.github/workflows/build.yml`) builds the pack on Windows for every pull request and every push to `master`. It also runs `npm audit` and checks the pack's contents. The finished pack can be downloaded from the run's **Artifacts**.
+
+To publish a release, push a version tag:
+
+```
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+The workflow then attaches `WinterCalm.deskthemepack` to a GitHub Release for that tag.
